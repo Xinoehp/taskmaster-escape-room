@@ -2256,472 +2256,739 @@ function initJunimoKart(container) {
         loop();
     }
 }
-// ================= GAME D: FISHING GAME (BOBBER PHYSICS) =================
+// ================= GAME D: FISHING GAME (STARDEW VALLEY STYLE) =================
 function initFishingGame(container) {
     playFishingMusic();
     container.innerHTML = "";
+
+    // ── Layout ──────────────────────────────────────────────────────────────
+    // One wide canvas: left = scenic idle scene, right = vertical minigame shaft
+    const CANVAS_W = 520;
+    const CANVAS_H = 360;
+    const SCENE_W  = 320;  // width of scenic left panel
+    const SHAFT_X  = 400;  // x where the minigame shaft begins
+    const SHAFT_W  = 40;
+    const SHAFT_H  = 300;
+    const SHAFT_Y  = 30;
+
     const rootEl = document.createElement('div');
-    rootEl.className = 'fishing-container';
+    rootEl.className = 'fishing-container-sv';
 
-    // Shaft/Track UI
-    const shaft = document.createElement('div');
-    shaft.className = 'fishing-shaft';
+    // Instruction bar above canvas
+    const instrBar = document.createElement('div');
+    instrBar.className  = 'fishing-sv-instr';
+    instrBar.innerHTML  = '<strong>FISHING SIMULATOR</strong> &nbsp;|&nbsp; Watch for the ! then press <kbd>Space</kbd> or click to hook. Hold <kbd>Space</kbd>/click to reel.';
+    rootEl.appendChild(instrBar);
 
+    // Canvas
     const canvas = document.createElement('canvas');
     canvas.id = 'fishing-canvas';
-    canvas.width = 60;
-    canvas.height = 350;
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    shaft.appendChild(canvas);
+    canvas.width  = CANVAS_W;
+    canvas.height = CANVAS_H;
+    canvas.className = 'fishing-sv-canvas';
+    rootEl.appendChild(canvas);
 
-    rootEl.appendChild(shaft);
-
-    // Sidebar info UI
-    const sidebar = document.createElement('div');
-    sidebar.className = 'fishing-sidebar';
-
-    const scoreMultiplier = activeCheats.DOUBLE ? 2 : 1;
-    const isMagnet = activeCheats.MAGNET;
-
-    // Bobber sizing config
-    const bobberHeight = isMagnet ? 240 : 80;
-
-    sidebar.innerHTML = `
-        <div class="catch-meter-wrapper">
-            <span class="catch-meter-label">CATCH PROGRESS</span>
-            <div class="catch-meter-track">
-                <div id="catch-bar" class="catch-meter-bar"></div>
-            </div>
-        </div>
-        <p class="fishing-status" id="fish-status-el">Keep the fish inside the green bar.</p>
-        <p class="fishing-instructions"><strong>CONTROLS:</strong> Hold Spacebar or click-and-hold to move the bar up. Release to let it fall.</p>
+    // Status text container beneath canvas (no horizontal progress bar)
+    const catchWrap = document.createElement('div');
+    catchWrap.className = 'fishing-sv-catch-wrap';
+    catchWrap.style.justifyContent = 'center';
+    catchWrap.innerHTML = `
+        <span class="fishing-sv-status" id="fish-status-sv" style="text-align: center; min-width: auto;">Watch for the bite...</span>
     `;
+    rootEl.appendChild(catchWrap);
 
-    if (isMagnet) {
-        const cheatLabel = document.createElement('span');
-        cheatLabel.className = 'cheat-tag';
-        cheatLabel.textContent = 'MAGNET ACTIVE (3X FILTER)';
-        sidebar.appendChild(cheatLabel);
-    }
-
-    rootEl.appendChild(sidebar);
     container.appendChild(rootEl);
 
-    // Physics variables
-    let gameEnded = false;
-    let spacePressed = false;
+    // ── Load sprites ─────────────────────────────────────────────────────────
+    const bgImg       = new Image();
+    bgImg.src         = 'stardew_valley_sprites/fishing_background.png';
+    const fishermanImg = new Image();
+    fishermanImg.src  = 'stardew_valley_sprites/PC _ Computer - Stardew Valley - Non-Playable Characters - Fishermen.png';
+    const fishSheet   = new Image();
+    fishSheet.src     = 'stardew_valley_sprites/PC _ Computer - Stardew Valley - Animals - Fishing.png';
 
-    let bobberY = 150; // top is 0, bottom is 350 - bobberHeight
-    let bobberVy = 0;
-    const gravity = 0.15;
-    const thrust = -0.38;
+    const ctx = canvas.getContext('2d');
 
-    let fishY = 180;
-    let fishTargetY = 180;
+    // ── State machine ────────────────────────────────────────────────────────
+    // States: 'IDLE'  →  'HIT_CUE'  →  'REELING'  →  'DONE'
+    let state         = 'IDLE';
+    let gameEnded     = false;
+
+    // IDLE state
+    let biteTimer     = 3000 + Math.random() * 4000; // ms until next bite
+    let bobberBobT    = 0;   // time counter for idle bobber animation
+
+    // HIT_CUE state
+    const HIT_WINDOW  = 850; // ms player has to react
+    let hitTimer      = 0;
+    let hitFlash      = false;
+    let hitFlashTimer = 0;
+
+    // REELING state
+    const isMagnet    = activeCheats.MAGNET;
+    const bobberH     = isMagnet ? 200 : 80;
+    let bobberY       = SHAFT_H / 2 - bobberH / 2;
+    let bobberVy      = 0;
+    const GRAVITY     = 0.14;
+    const THRUST      = -0.36;
+    let spacePressed  = false;
+    let fishY         = SHAFT_H / 2;
+    let fishTargetY   = SHAFT_H / 2;
     let fishTargetTimer = 0;
-    let fishVy = 0;
+    let fishVy        = 0;
+    let catchProgress = 15;
 
-    let catchProgress = 15; // start with a small buffer
+    // Atmosphere
+    const bubbles     = [];
+    const particles   = [];
+    const waterRipples = []; // scene ripples for idle state
 
-    // Procedural elements arrays
-    const bubbles = [];
-    const particles = [];
+    // ── Audio cue for bite (short bell tone via Web Audio) ───────────────────
+    function playBiteCue() {
+        try {
+            const ac = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ac.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(440, ac.currentTime + 0.3);
+            gain.gain.setValueAtTime(0.3, ac.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.4);
+            osc.start(ac.currentTime);
+            osc.stop(ac.currentTime + 0.4);
+        } catch(e) { /* silently ignore */ }
+    }
 
-    // Event listeners
-    function handleKeyDown(e) {
-        if (e.key === ' ' || e.key === 'Spacebar') {
-            e.preventDefault();
+    // ── Input handling ────────────────────────────────────────────────────────
+    function onInput(e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (state === 'HIT_CUE') {
+            transitionToReeling();
+        } else if (state === 'REELING') {
             spacePressed = true;
         }
     }
-
-    function handleKeyUp(e) {
-        if (e.key === ' ' || e.key === 'Spacebar') {
-            spacePressed = false;
-        }
-    }
-
-    // Mouse inputs
-    function handleMouseDown() {
-        spacePressed = true;
-    }
-
-    function handleMouseUp() {
+    function onRelease() {
         spacePressed = false;
     }
 
+    function handleKeyDown(e) {
+        if (e.key === ' ' || e.key === 'Spacebar') onInput(e);
+    }
+    function handleKeyUp(e) {
+        if (e.key === ' ' || e.key === 'Spacebar') onRelease();
+    }
+    function handleMouseDown() { onInput(null); }
+    function handleMouseUp()   { onRelease(); }
+
     document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('keyup', handleKeyUp);
-    container.addEventListener('mousedown', handleMouseDown);
-    container.addEventListener('mouseup', handleMouseUp);
+    document.addEventListener('keyup',   handleKeyUp);
+    canvas.addEventListener('mousedown', handleMouseDown);
+    canvas.addEventListener('mouseup',   handleMouseUp);
+    canvas.style.cursor = 'pointer';
 
-    function spawnRipples(x, y) {
-        for (let i = 0; i < 6; i++) {
-            particles.push({
-                x: x,
-                y: y,
-                vx: (Math.random() - 0.5) * 1.5,
-                vy: (Math.random() - 0.5) * 1.5,
-                radius: 1.5 + Math.random() * 2.5,
-                alpha: 0.8,
-                decay: 0.02 + Math.random() * 0.03
-            });
-        }
+    // ── State transitions ─────────────────────────────────────────────────────
+    function transitionToHitCue() {
+        state = 'HIT_CUE';
+        hitTimer = 0;
+        hitFlash = true;
+        hitFlashTimer = 0;
+        playBiteCue();
+        setStatus('❗ HIT! Press Space / click now!', '#ffdd00');
     }
 
-    // Animation loop
-    const ctx = canvas.getContext('2d');
+    // Fisherman placement variables
+    const scale = 2;
+    const fw = 14 * scale; // 28
+    const fh = 59 * scale; // 118
+    const fx = SCENE_W - fw - 25; // 267 (closer to edge)
+    const fy = 298 - 30 * scale; // 238 (feet at y=298, standing at lower edge of dock)
 
-    function loop() {
-        update();
-        draw();
-        if (!gameEnded) {
-            gameLoopId = requestAnimationFrame(loop);
-        }
+    function transitionToReeling() {
+        state = 'REELING';
+        spacePressed = false;
+        bobberY = SHAFT_H / 2 - bobberH / 2;
+        bobberVy = 0;
+        fishY = SHAFT_H / 2;
+        fishTargetY = SHAFT_H / 2;
+        fishTargetTimer = 0;
+        catchProgress = 15;
+        setStatus('Keep the fish inside the green bar!', '#00ff99');
     }
 
-    function update() {
+    function transitionToIdle() {
+        state = 'IDLE';
+        spacePressed = false;
+        biteTimer = 3000 + Math.random() * 4000;
+        bobberBobT = 0;
+        setStatus('Watch for the bite...', 'var(--tm-gold)');
+    }
+
+    function setStatus(text, color) {
+        const el = document.getElementById('fish-status-sv');
+        if (el) { el.textContent = text; el.style.color = color || ''; }
+    }
+
+    // ── Update ────────────────────────────────────────────────────────────────
+    let lastTs = null;
+    function update(ts) {
+        const dt = lastTs ? Math.min(ts - lastTs, 50) : 16;
+        lastTs = ts;
         if (gameEnded) return;
 
-        // 1. Bobber Physics (Limits: 0 to 350 - bobberHeight)
-        if (spacePressed) {
-            bobberVy += thrust;
-        } else {
-            bobberVy += gravity;
-        }
+        if (state === 'IDLE') {
+            bobberBobT += dt;
+            biteTimer  -= dt;
 
-        bobberY += bobberVy;
-
-        // Boundary collision/damping
-        const maxBobberY = 350 - bobberHeight;
-        if (bobberY < 0) {
-            bobberY = 0;
-            bobberVy = 0;
-        } else if (bobberY > maxBobberY) {
-            bobberY = maxBobberY;
-            bobberVy = 0;
-        }
-
-        // 2. Fish AI movement
-        fishTargetTimer -= 16; // rough ms per frame
-        if (fishTargetTimer <= 0) {
-            const oldTargetY = fishTargetY;
-            fishTargetY = Math.random() * 320; // limits of fish center
-            fishTargetTimer = 800 + Math.random() * 1200; // time to next target
-
-            // Spawn splash ripple when fish jerks direction/starts moving to a new target
-            if (Math.abs(fishTargetY - oldTargetY) > 80) {
-                spawnRipples(35, fishY + 14);
+            // Spawn scene water ripples occasionally near the bobber
+            if (Math.random() < 0.015) {
+                // Bobber center is dynamically calculated based on fisherman position and scale
+                const bx = fx + (14 * scale) / 2;
+                const by = fy + (53 * scale) + 3;
+                waterRipples.push({ x: bx + (Math.random() - 0.5) * 16, y: by + (Math.random() - 0.5) * 8, r: 2, alpha: 0.6 });
             }
+
+            if (biteTimer <= 0) {
+                transitionToHitCue();
+            }
+        } else if (state === 'HIT_CUE') {
+            hitTimer      += dt;
+            hitFlashTimer += dt;
+            if (hitFlashTimer > 140) { hitFlash = !hitFlash; hitFlashTimer = 0; }
+
+            if (hitTimer >= HIT_WINDOW) {
+                // Missed — go back to idle
+                setStatus('Too slow! Watch for the next bite...', '#ff6666');
+                setTimeout(() => { if (!gameEnded) transitionToIdle(); }, 900);
+                state = 'IDLE'; // prevent double-trigger
+                biteTimer = 99999; // block idle timer during cooldown
+            }
+        } else if (state === 'REELING') {
+            // Bobber physics
+            if (spacePressed) { bobberVy += THRUST; } else { bobberVy += GRAVITY; }
+            bobberY += bobberVy;
+            const maxBy = SHAFT_H - bobberH;
+            if (bobberY < 0)      { bobberY = 0;    bobberVy = 0; }
+            if (bobberY > maxBy)  { bobberY = maxBy; bobberVy = 0; }
+
+            // Fish AI
+            fishTargetTimer -= dt;
+            if (fishTargetTimer <= 0) {
+                const old = fishTargetY;
+                fishTargetY = 10 + Math.random() * (SHAFT_H - 20);
+                fishTargetTimer = 700 + Math.random() * 1100;
+                if (Math.abs(fishTargetY - old) > 70) {
+                    spawnRipples(SHAFT_X + SHAFT_W / 2, SHAFT_Y + fishY);
+                }
+            }
+            const prevFY = fishY;
+            fishY += (fishTargetY - fishY) * 0.055;
+            fishVy = fishY - prevFY;
+
+            // Catch meter
+            const fishInside = fishY >= bobberY && fishY <= bobberY + bobberH;
+            if (fishInside) {
+                catchProgress = Math.min(catchProgress + 0.4, 100);
+            } else {
+                catchProgress = Math.max(catchProgress - 0.25, 0);
+            }
+            const barEl = document.getElementById('catch-bar-sv');
+            if (barEl) barEl.style.width = catchProgress + '%';
+
+            if      (catchProgress >= 100) { endGame(true);  }
+            else if (catchProgress <= 0)   { endGame(false); }
         }
 
-        // Move towards target smoothly
-        const prevFishY = fishY;
-        fishY += (fishTargetY - fishY) * 0.05;
-        fishVy = fishY - prevFishY;
-
-        // Update air bubbles
-        if (Math.random() < 0.04 && bubbles.length < 15) {
-            bubbles.push({
-                x: 10 + Math.random() * 40,
-                y: 360,
-                radius: 1 + Math.random() * 2.5,
-                speed: 0.5 + Math.random() * 1.0,
-                swaySpeed: 0.002 + Math.random() * 0.003,
-                swayWidth: 2 + Math.random() * 4,
-                swayOffset: Math.random() * Math.PI * 2
-            });
+        // Bubbles (always run in REELING)
+        if (state === 'REELING' && Math.random() < 0.04 && bubbles.length < 12) {
+            bubbles.push({ x: SHAFT_X + 8 + Math.random() * (SHAFT_W - 16), y: SHAFT_Y + SHAFT_H,
+                radius: 1 + Math.random() * 2, speed: 0.4 + Math.random() * 0.8,
+                swaySpeed: 0.002 + Math.random() * 0.003, swayOffset: Math.random() * Math.PI * 2 });
         }
         for (let i = bubbles.length - 1; i >= 0; i--) {
             const b = bubbles[i];
             b.y -= b.speed;
-            b.x += Math.sin(Date.now() * b.swaySpeed + b.swayOffset) * 0.2;
-            if (b.y < -10) {
-                bubbles.splice(i, 1);
-            }
+            b.x += Math.sin(Date.now() * b.swaySpeed + b.swayOffset) * 0.18;
+            if (b.y < SHAFT_Y - 10) bubbles.splice(i, 1);
         }
-
-        // Update ripple particles
+        // Ripple particles
         for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
-            p.x += p.vx;
-            p.y += p.vy;
-            p.alpha -= p.decay;
-            if (p.alpha <= 0) {
-                particles.splice(i, 1);
-            }
+            p.x += p.vx; p.y += p.vy; p.alpha -= p.decay;
+            if (p.alpha <= 0) particles.splice(i, 1);
         }
-
-        // 3. Collision and Catch meter
-        // Check if fish center is inside green bobber range
-        const fishCenter = fishY + 14;
-        const fishInside = (fishCenter >= bobberY && fishCenter <= bobberY + bobberHeight);
-
-        const catchBar = document.getElementById('catch-bar');
-        const statusEl = document.getElementById('fish-status-el');
-
-        if (fishInside) {
-            catchProgress = Math.min(catchProgress + 0.35, 100);
-            statusEl.style.color = '#00ff00';
-            statusEl.textContent = "Catching...";
-        } else {
-            catchProgress = Math.max(catchProgress - 0.22, 0);
-            statusEl.style.color = '#ff3333';
-            statusEl.textContent = "The fish is escaping!";
-        }
-
-        if (catchBar) {
-            catchBar.style.width = `${catchProgress}%`;
-        }
-
-        // Win/Loss conditions
-        if (catchProgress >= 100) {
-            endGame(true);
-        } else if (catchProgress <= 0) {
-            endGame(false);
+        // Scene ripples (idle)
+        for (let i = waterRipples.length - 1; i >= 0; i--) {
+            const r = waterRipples[i];
+            r.r += 0.5; r.alpha -= 0.018;
+            if (r.alpha <= 0) waterRipples.splice(i, 1);
         }
     }
 
+    function spawnRipples(cx, cy) {
+        for (let i = 0; i < 6; i++) {
+            particles.push({ x: cx, y: cy,
+                vx: (Math.random() - 0.5) * 1.8, vy: (Math.random() - 0.5) * 1.8,
+                radius: 1.5 + Math.random() * 2, alpha: 0.85,
+                decay: 0.022 + Math.random() * 0.028 });
+        }
+    }
+
+    // ── Draw ──────────────────────────────────────────────────────────────────
     function draw() {
-        if (gameEnded) return;
+        ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-        // Clear canvas
-        ctx.clearRect(0, 0, 60, 350);
+        // ── LEFT SCENIC PANEL ────────────────────────────────────────────────
+        drawScenePanel();
 
-        // 1. Draw Deep-sea Aquarium background gradient
-        const grad = ctx.createLinearGradient(0, 0, 0, 350);
-        grad.addColorStop(0, '#004f7a'); // light-ish deep blue
-        grad.addColorStop(1, '#001a2e'); // dark deep blue
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 60, 350);
+        // ── RIGHT MINIGAME SHAFT ─────────────────────────────────────────────
+        if (state === 'REELING' || state === 'DONE') {
+            drawMinigameShaft();
+        } else {
+            drawShaftPlaceholder();
+        }
 
-        // 2. Draw Volumetric Light Caustics (faint dancing light rays)
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
-        const rayTime = Date.now() / 2000;
-        // Ray 1
+        // ── HIT CUE OVERLAY ─────────────────────────────────────────────────
+        if (state === 'HIT_CUE' && hitFlash) {
+            drawHitCue();
+        }
+    }
+
+    function drawScenePanel() {
+        // Background image stretched to scene width
+        if (bgImg.complete && bgImg.naturalWidth > 0) {
+            ctx.drawImage(bgImg, 0, 0, SCENE_W, CANVAS_H);
+        } else {
+            // Fallback: sky + ground
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, CANVAS_H * 0.55);
+            skyGrad.addColorStop(0, '#87ceeb');
+            skyGrad.addColorStop(1, '#b0e2f5');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, SCENE_W, CANVAS_H * 0.55);
+            ctx.fillStyle = '#4a7c4e';
+            ctx.fillRect(0, CANVAS_H * 0.55, SCENE_W, CANVAS_H * 0.45);
+        }
+
+        // Water surface (animated semi-transparent overlay matching background water level)
+        const waterY = CANVAS_H * 0.85; // 306 pixels
+        const waterGrad = ctx.createLinearGradient(0, waterY, 0, CANVAS_H);
+        waterGrad.addColorStop(0, 'rgba(30, 120, 200, 0.45)');
+        waterGrad.addColorStop(1, 'rgba(10, 60, 120, 0.65)');
+        ctx.fillStyle = waterGrad;
+        ctx.fillRect(0, waterY, SCENE_W, CANVAS_H - waterY);
+
+        // Animated water shine lines
+        const t = Date.now() / 1000;
+        ctx.save();
+        ctx.globalAlpha = 0.25;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 4; i++) {
+            const wx = 15 + i * 75 + Math.sin(t * 0.8 + i) * 8;
+            const wy = waterY + 12 + Math.cos(t * 0.6 + i * 1.2) * 5;
+            ctx.beginPath();
+            ctx.moveTo(wx, wy);
+            ctx.lineTo(wx + 25, wy);
+            ctx.stroke();
+        }
+        ctx.restore();
+
+        // Scene water ripples
+        ctx.save();
+        waterRipples.forEach(r => {
+            ctx.globalAlpha = r.alpha;
+            ctx.strokeStyle = '#aaddff';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.ellipse(r.x, r.y, r.r * 2, r.r * 0.6, 0, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+        ctx.restore();
+        ctx.globalAlpha = 1;
+
+        // Fisherman character + rod + bobber from the sprite
+        if (fishermanImg.complete && fishermanImg.naturalWidth > 0) {
+            ctx.imageSmoothingEnabled = false;
+
+            // 1. Draw character body static (rows 0 to 30)
+            ctx.drawImage(fishermanImg, 0, 0, 14, 31, fx, fy, 14 * scale, 31 * scale);
+
+            // 2. Draw rod/line static (rows 31 to 52)
+            ctx.drawImage(fishermanImg, 0, 31, 14, 22, fx, fy + 31 * scale, 14 * scale, 22 * scale);
+
+            // 3. Draw bobber (rows 53 to 58) bobbing in idle / hit cue states
+            let bobOffset = 0;
+            if (state === 'IDLE' || state === 'HIT_CUE') {
+                bobOffset = Math.sin(bobberBobT / 300) * 3;
+            }
+            ctx.drawImage(fishermanImg, 0, 53, 14, 6, fx, fy + 53 * scale + bobOffset, 14 * scale, 6 * scale);
+        }
+
+        // Divider between scene and minigame area
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(15 + Math.sin(rayTime) * 10, 350);
-        ctx.lineTo(35 + Math.sin(rayTime + 1.0) * 10, 350);
-        ctx.lineTo(0, 0);
+        ctx.moveTo(SCENE_W, 0);
+        ctx.lineTo(SCENE_W, CANVAS_H);
+        ctx.stroke();
+    }
+
+    function drawShaftPlaceholder() {
+        ctx.save();
+        ctx.globalAlpha = 0.45;
+
+        // 1. Shaft water background
+        const bg = ctx.createLinearGradient(SHAFT_X, SHAFT_Y, SHAFT_X, SHAFT_Y + SHAFT_H);
+        bg.addColorStop(0, '#324a66');
+        bg.addColorStop(1, '#1c2838');
+        ctx.fillStyle = bg;
+        ctx.fillRect(SHAFT_X, SHAFT_Y, SHAFT_W, SHAFT_H);
+
+        // 2. Bamboo border frame
+        ctx.fillStyle = '#8c704d'; // dimmed bamboo
+        ctx.strokeStyle = '#5c452e';
+        ctx.lineWidth = 1;
+        const bamT = 6;
+        // Vertical bamboo left
+        ctx.fillRect(SHAFT_X - bamT, SHAFT_Y, bamT, SHAFT_H);
+        ctx.strokeRect(SHAFT_X - bamT, SHAFT_Y, bamT, SHAFT_H);
+        // Vertical bamboo right
+        ctx.fillRect(SHAFT_X + SHAFT_W, SHAFT_Y, bamT, SHAFT_H);
+        ctx.strokeRect(SHAFT_X + SHAFT_W, SHAFT_Y, bamT, SHAFT_H);
+        // Joints
+        ctx.beginPath();
+        for (let y = SHAFT_Y + 20; y < SHAFT_Y + SHAFT_H; y += 30) {
+            ctx.moveTo(SHAFT_X - bamT, y); ctx.lineTo(SHAFT_X, y);
+            ctx.moveTo(SHAFT_X + SHAFT_W, y); ctx.lineTo(SHAFT_X + SHAFT_W + bamT, y);
+        }
+        ctx.stroke();
+
+        // 3. Reel rod on the left
+        const rodX = SHAFT_X - 16;
+        ctx.strokeStyle = '#616161';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rodX, SHAFT_Y);
+        ctx.lineTo(rodX, SHAFT_Y + SHAFT_H);
+        ctx.stroke();
+
+        ctx.fillStyle = '#6e4c2f';
+        ctx.strokeStyle = '#422e1b';
+        ctx.beginPath();
+        ctx.arc(rodX, SHAFT_Y + SHAFT_H - 15, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 4. Progress bar track on the right
+        const progX = SHAFT_X + SHAFT_W + 12;
+        const progW = 12;
+        const progH = SHAFT_H;
+        ctx.fillStyle = '#261c16';
+        ctx.fillRect(progX, SHAFT_Y, progW, progH);
+        ctx.strokeStyle = '#1a130f';
+        ctx.strokeRect(progX, SHAFT_Y, progW, progH);
+
+        ctx.restore();
+
+        // 5. Message
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        ctx.font = `bold 10px var(--font-mono)`;
+        ctx.textAlign = 'center';
+        ctx.fillText('WAITING', SHAFT_X + SHAFT_W / 2, SHAFT_Y + SHAFT_H / 2 - 10);
+        ctx.fillText('FOR BITE', SHAFT_X + SHAFT_W / 2, SHAFT_Y + SHAFT_H / 2 + 10);
+        ctx.restore();
+    }
+
+    function drawMinigameShaft() {
+        // 1. Water gradient background inside shaft
+        const bg = ctx.createLinearGradient(SHAFT_X, SHAFT_Y, SHAFT_X, SHAFT_Y + SHAFT_H);
+        bg.addColorStop(0, '#7fbcfc'); // Light blue sky-water
+        bg.addColorStop(1, '#1b4f93'); // Deeper blue water
+        ctx.fillStyle = bg;
+        ctx.fillRect(SHAFT_X, SHAFT_Y, SHAFT_W, SHAFT_H);
+
+        // 2. Seaweed
+        ctx.save();
+        const sw1 = Math.sin(Date.now() / 800) * 3;
+        ctx.fillStyle = '#17b978';
+        ctx.beginPath();
+        ctx.moveTo(SHAFT_X + 5, SHAFT_Y + SHAFT_H);
+        ctx.quadraticCurveTo(SHAFT_X + 5 + sw1, SHAFT_Y + SHAFT_H - 30, SHAFT_X + 8 + sw1 * 1.4, SHAFT_Y + SHAFT_H - 50);
+        ctx.quadraticCurveTo(SHAFT_X + 12 + sw1, SHAFT_Y + SHAFT_H - 25, SHAFT_X + 15, SHAFT_Y + SHAFT_H);
         ctx.closePath();
         ctx.fill();
-        // Ray 2
+        const sw2 = Math.sin(Date.now() / 900 + 1.5) * 4;
         ctx.beginPath();
-        ctx.moveTo(30 + Math.cos(rayTime * 0.8) * 8, 0);
-        ctx.lineTo(10 + Math.sin(rayTime * 1.2) * 12, 350);
-        ctx.lineTo(40 + Math.cos(rayTime * 1.5) * 8, 350);
-        ctx.lineTo(50 + Math.sin(rayTime) * 5, 0);
+        ctx.moveTo(SHAFT_X + SHAFT_W - 8, SHAFT_Y + SHAFT_H);
+        ctx.quadraticCurveTo(SHAFT_X + SHAFT_W - 8 + sw2, SHAFT_Y + SHAFT_H - 35, SHAFT_X + SHAFT_W - 13 + sw2 * 1.2, SHAFT_Y + SHAFT_H - 55);
+        ctx.quadraticCurveTo(SHAFT_X + SHAFT_W - 3 + sw2, SHAFT_Y + SHAFT_H - 30, SHAFT_X + SHAFT_W - 6, SHAFT_Y + SHAFT_H);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
 
-        // 3. Draw Swaying Seaweed/Kelp at the bottom
-        ctx.fillStyle = '#17b978'; // Green seaweed
-        // Strand 1
-        const sway1 = Math.sin(Date.now() / 800) * 4;
-        ctx.beginPath();
-        ctx.moveTo(10, 350);
-        ctx.quadraticCurveTo(10 + sway1, 310, 15 + sway1 * 1.5, 280);
-        ctx.quadraticCurveTo(20 + sway1, 315, 22, 350);
-        ctx.closePath();
-        ctx.fill();
-        // Strand 2
-        const sway2 = Math.sin(Date.now() / 900 + 1.5) * 5;
-        ctx.beginPath();
-        ctx.moveTo(42, 350);
-        ctx.quadraticCurveTo(38 + sway2, 315, 32 + sway2 * 1.2, 275);
-        ctx.quadraticCurveTo(46 + sway2, 320, 48, 350);
-        ctx.closePath();
-        ctx.fill();
-
-        // 4. Draw air bubbles
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        // 3. Bubbles
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
         ctx.lineWidth = 1;
         bubbles.forEach(b => {
             ctx.beginPath();
             ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
             ctx.stroke();
-            // Tiny bubble highlight
-            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
-            ctx.beginPath();
-            ctx.arc(b.x - b.radius * 0.3, b.y - b.radius * 0.3, b.radius * 0.3, 0, Math.PI * 2);
-            ctx.fill();
         });
+        ctx.restore();
 
-        // 5. Draw splash/ripple particles
+        // 4. Ripple particles
         particles.forEach(p => {
-            ctx.fillStyle = `rgba(135, 206, 250, ${p.alpha})`; // Light sky blue
+            ctx.fillStyle = `rgba(135,206,250,${p.alpha})`;
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
             ctx.fill();
         });
 
-        // 6. Draw the green catch zone (Bobber bar range)
-        ctx.fillStyle = 'rgba(23, 185, 120, 0.25)';
-        ctx.strokeStyle = '#17b978';
-        ctx.lineWidth = 1.5;
-        drawRoundRect(ctx, 6, bobberY, 48, bobberHeight, 8, true, true);
-
-        // 7. Draw the red-and-white striped bobber float on the left edge of the catch zone
-        const floatX = 12;
-        const floatY = bobberY + bobberHeight / 2;
-        // Antenna
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(floatX, floatY - 18);
-        ctx.lineTo(floatX, floatY + 18);
-        ctx.stroke();
-        // Red tip
-        ctx.fillStyle = '#ff3333';
-        ctx.beginPath();
-        ctx.arc(floatX, floatY - 18, 2.5, 0, Math.PI * 2);
-        ctx.fill();
-        // Body: top half red, bottom half white
-        ctx.fillStyle = '#ff3333';
-        ctx.beginPath();
-        ctx.arc(floatX, floatY, 6.5, Math.PI, 0);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(floatX, floatY, 6.5, 0, Math.PI);
-        ctx.closePath();
-        ctx.fill();
-        // Center black band
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(floatX - 6.5, floatY - 0.75, 13, 1.5);
-
-        // 8. Draw the animated pixel-art fish
-        const fX = 38;
-        const fY = fishY + 14;
-        const tailWag = Math.sin(Date.now() / 100) * (4 + Math.abs(fishVy) * 2); // tail wags faster/wider if moving fast
-
+        // 5. Bamboo Border Frame around shaft
         ctx.save();
-        ctx.translate(fX, fY);
+        ctx.fillStyle = '#d7a15c'; // bamboo wood yellow
+        ctx.strokeStyle = '#8c5a2b'; // joint lines dark brown
+        ctx.lineWidth = 1;
 
-        // Fish body (main oval)
-        ctx.fillStyle = '#ff7a00'; // primary orange
+        const bamT = 6; // thickness of bamboo border
+        // Left vertical bamboo
+        ctx.fillRect(SHAFT_X - bamT, SHAFT_Y, bamT, SHAFT_H);
+        ctx.strokeRect(SHAFT_X - bamT, SHAFT_Y, bamT, SHAFT_H);
+        // Right vertical bamboo
+        ctx.fillRect(SHAFT_X + SHAFT_W, SHAFT_Y, bamT, SHAFT_H);
+        ctx.strokeRect(SHAFT_X + SHAFT_W, SHAFT_Y, bamT, SHAFT_H);
+
+        // Bamboo joints (horizontal lines on left and right)
+        ctx.beginPath();
+        for (let y = SHAFT_Y + 20; y < SHAFT_Y + SHAFT_H; y += 30) {
+            ctx.moveTo(SHAFT_X - bamT, y);
+            ctx.lineTo(SHAFT_X, y);
+            ctx.moveTo(SHAFT_X + SHAFT_W, y);
+            ctx.lineTo(SHAFT_X + SHAFT_W + bamT, y);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // 6. Green bobber bar
+        const bx = SHAFT_X + 2;
+        const by = SHAFT_Y + bobberY;
+        const bw = SHAFT_W - 4;
+        ctx.fillStyle = 'rgba(92, 214, 92, 0.38)';
+        ctx.strokeStyle = '#32b432';
+        ctx.lineWidth = 2;
+        roundRect(ctx, bx, by, bw, bobberH, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        // 7. Fish indicator (from sprite sheet)
+        const fy = SHAFT_Y + fishY;
+        const fx = SHAFT_X + SHAFT_W / 2;
+        if (fishSheet.complete && fishSheet.naturalWidth > 0) {
+            ctx.imageSmoothingEnabled = false;
+            // Draw fish centered at fx, fy
+            ctx.drawImage(fishSheet, fx - 16, fy - 17, 32, 34);
+        } else {
+            // fallback vector fish
+            drawPixelFish(fx, fy, fishVy);
+        }
+
+        // 8. Progress Bar (Vertical Gauge) on the right
+        const progX = SHAFT_X + SHAFT_W + 12;
+        const progW = 12;
+        const progH = SHAFT_H;
+        // Background track (dark wood)
+        ctx.fillStyle = '#3d2a1f';
+        ctx.fillRect(progX, SHAFT_Y, progW, progH);
+        ctx.strokeStyle = '#231812';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(progX, SHAFT_Y, progW, progH);
+
+        // Filled progress bar (bright green)
+        if (catchProgress > 0) {
+            const filledH = (catchProgress / 100) * progH;
+            ctx.fillStyle = '#3cc43c'; // bright green
+            ctx.fillRect(progX, SHAFT_Y + progH - filledH, progW, filledH);
+        }
+
+        // 9. Reel Rod on the left
+        ctx.save();
+        const rodX = SHAFT_X - 16;
+        // grey rod line
+        ctx.strokeStyle = '#8a8a8a';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rodX, SHAFT_Y);
+        ctx.lineTo(rodX, SHAFT_Y + SHAFT_H);
+        ctx.stroke();
+
+        // guides
+        ctx.strokeStyle = '#cccccc';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let y = SHAFT_Y + 15; y < SHAFT_Y + SHAFT_H; y += 45) {
+            ctx.moveTo(rodX - 2, y);
+            ctx.lineTo(rodX + 2, y);
+        }
+        ctx.stroke();
+
+        // wooden reel circle
+        ctx.fillStyle = '#8c5a2b';
+        ctx.strokeStyle = '#5c3a1b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rodX, SHAFT_Y + SHAFT_H - 15, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // reel handle dot
+        ctx.fillStyle = '#111111';
+        ctx.beginPath();
+        ctx.arc(rodX - 4, SHAFT_Y + SHAFT_H - 18, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+
+    function drawPixelFish(cx, cy, vy) {
+        const wag = Math.sin(Date.now() / 100) * (4 + Math.abs(vy) * 2);
+        ctx.save();
+        ctx.translate(cx, cy);
+        // body
+        ctx.fillStyle = '#ff7a00';
         ctx.beginPath();
         ctx.ellipse(0, 0, 11, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
-
-        // Fish head/snout (pointing left)
-        ctx.fillStyle = '#d45d00'; // darker orange shadow
+        // snout
+        ctx.fillStyle = '#d45d00';
         ctx.beginPath();
         ctx.moveTo(-9, -3.5);
         ctx.quadraticCurveTo(-14, 0, -9, 3.5);
         ctx.closePath();
         ctx.fill();
-
-        // Fish eye
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(-7, -1.8, 1.8, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#000000';
-        ctx.beginPath();
-        ctx.arc(-7.6, -1.8, 0.7, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Dorsal fin (top)
-        ctx.fillStyle = '#ffb800'; // yellow highlight
-        ctx.beginPath();
-        ctx.moveTo(-1, -5.5);
-        ctx.quadraticCurveTo(3, -11, 7, -4.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // Pectoral fin (side)
-        ctx.beginPath();
-        ctx.moveTo(-1, 1.8);
-        ctx.quadraticCurveTo(3, 5.5, 5, 0.8);
-        ctx.closePath();
-        ctx.fill();
-
-        // Tail fin (swaying vertically at x=9)
+        // eye
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(-7, -1.8, 1.8, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#000';
+        ctx.beginPath(); ctx.arc(-7.6, -1.8, 0.7, 0, Math.PI * 2); ctx.fill();
+        // dorsal fin
+        ctx.fillStyle = '#ffb800';
+        ctx.beginPath(); ctx.moveTo(-1, -5.5); ctx.quadraticCurveTo(3, -11, 7, -4.5); ctx.closePath(); ctx.fill();
+        // pectoral fin
+        ctx.beginPath(); ctx.moveTo(-1, 1.8); ctx.quadraticCurveTo(3, 5.5, 5, 0.8); ctx.closePath(); ctx.fill();
+        // tail
         ctx.fillStyle = '#ff5500';
         ctx.beginPath();
         ctx.moveTo(8, -1.5);
-        ctx.quadraticCurveTo(12, tailWag - 6.5, 16, tailWag - 8.5);
-        ctx.quadraticCurveTo(14, tailWag, 16, tailWag + 8.5);
-        ctx.quadraticCurveTo(12, tailWag + 6.5, 8, 1.5);
-        ctx.closePath();
-        ctx.fill();
-
-        // Fin lines
-        ctx.strokeStyle = '#ffb800';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(9, 0);
-        ctx.lineTo(14, tailWag - 3.5);
-        ctx.moveTo(9, 0);
-        ctx.lineTo(14, tailWag + 3.5);
-        ctx.stroke();
-
+        ctx.quadraticCurveTo(12, wag - 6.5, 16, wag - 8.5);
+        ctx.quadraticCurveTo(14, wag, 16, wag + 8.5);
+        ctx.quadraticCurveTo(12, wag + 6.5, 8, 1.5);
+        ctx.closePath(); ctx.fill();
         ctx.restore();
     }
 
-    // Helper for rounded rectangles on canvas
-    function drawRoundRect(c, x, y, width, height, radius, fill, stroke) {
-        c.beginPath();
-        c.moveTo(x + radius, y);
-        c.lineTo(x + width - radius, y);
-        c.quadraticCurveTo(x + width, y, x + width, y + radius);
-        c.lineTo(x + width, y + height - radius);
-        c.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
-        c.lineTo(x + radius, y + height);
-        c.quadraticCurveTo(x, y + height, x, y + height - radius);
-        c.lineTo(x, y + radius);
-        c.quadraticCurveTo(x, y, x + radius, y);
-        c.closePath();
-        if (fill) c.fill();
-        if (stroke) c.stroke();
+    function drawHitCue() {
+        // Exclamation bubble centered above fisherman's head
+        const bx = fx + (14 * scale) / 2;
+        const by = fy - 20;
+
+        // Speech-bubble box
+        ctx.save();
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = '#ffee00';
+        ctx.strokeStyle = '#cc9900';
+        ctx.lineWidth = 2;
+        roundRect(ctx, bx - 22, by - 26, 44, 36, 8);
+        ctx.fill();
+        ctx.stroke();
+        // Tail of bubble
+        ctx.beginPath();
+        ctx.moveTo(bx - 6, by + 10);
+        ctx.lineTo(bx + 6, by + 10);
+        ctx.lineTo(bx, by + 22);
+        ctx.closePath();
+        ctx.fillStyle = '#ffee00';
+        ctx.fill();
+        ctx.strokeStyle = '#cc9900';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // "!" text
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#cc0000';
+        ctx.font = 'bold 22px "Courier New"';
+        ctx.textAlign = 'center';
+        ctx.fillText('!', bx, by + 6);
+        ctx.textAlign = 'left';
+
+        // "HIT!" text just below
+        ctx.fillStyle = '#ffee00';
+        ctx.font = 'bold 13px "Courier New"';
+        ctx.textAlign = 'center';
+        ctx.fillText('HIT!', bx, by + 38);
+        ctx.textAlign = 'left';
+        ctx.restore();
     }
 
+    // Helper: rounded rectangle path
+    function roundRect(c, x, y, w, h, r) {
+        c.beginPath();
+        c.moveTo(x + r, y);
+        c.lineTo(x + w - r, y);
+        c.quadraticCurveTo(x + w, y, x + w, y + r);
+        c.lineTo(x + w, y + h - r);
+        c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        c.lineTo(x + r, y + h);
+        c.quadraticCurveTo(x, y + h, x, y + h - r);
+        c.lineTo(x, y + r);
+        c.quadraticCurveTo(x, y, x + r, y);
+        c.closePath();
+    }
+
+    // ── Game over ─────────────────────────────────────────────────────────────
     function endGame(won) {
         gameEnded = true;
+        state = 'DONE';
         stopFishingMusic();
 
         document.removeEventListener('keydown', handleKeyDown);
-        document.removeEventListener('keyup', handleKeyUp);
-        container.removeEventListener('mousedown', handleMouseDown);
-        container.removeEventListener('mouseup', handleMouseUp);
-
-        const statusEl = document.getElementById('fish-status-el');
+        document.removeEventListener('keyup',   handleKeyUp);
+        canvas.removeEventListener('mousedown', handleMouseDown);
+        canvas.removeEventListener('mouseup',   handleMouseUp);
 
         if (won) {
             playVictorySound();
-            statusEl.style.color = '#00ff00';
-            statusEl.textContent = "Success! +100 points.";
+            setStatus('🎣 You caught the fish! +100 points.', '#00ff99');
             addPoints(100);
-
             setTimeout(() => {
                 exitGameRunner();
                 document.getElementById('win-arcade').classList.add('active');
             }, 2000);
         } else {
             playBuzzerSound();
-            statusEl.style.color = '#ff3333';
-            statusEl.textContent = "Oh no! The fish got away.";
+            setStatus('Oh no! The fish got away.', '#ff3333');
 
             const btnRestart = document.createElement('button');
             btnRestart.className = 'tm-btn-sm';
-            btnRestart.textContent = "Try Again";
-            btnRestart.style.marginTop = "10px";
-            btnRestart.addEventListener('click', () => {
-                initFishingGame(container);
-            });
-            statusEl.parentNode.appendChild(btnRestart);
+            btnRestart.textContent = 'Try Again';
+            btnRestart.style.marginTop = '8px';
+            btnRestart.addEventListener('click', () => initFishingGame(container));
+            catchWrap.appendChild(btnRestart);
         }
     }
 
-    loop();
+    // ── Main loop ─────────────────────────────────────────────────────────────
+    function loop(ts) {
+        update(ts);
+        draw();
+        if (!gameEnded) {
+            gameLoopId = requestAnimationFrame(loop);
+        }
+    }
+
+    gameLoopId = requestAnimationFrame(loop);
 }
-
-
 // ================= GAME E: CHOCOBO RUN (FF DINO CLONE) =================
 function initChocoboRun(container) {
     container.innerHTML = "";
