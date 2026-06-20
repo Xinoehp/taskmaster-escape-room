@@ -32,6 +32,7 @@ let audioCtx = null;
 let melodyTimeout = null;
 let currentMelodyOscillators = [];
 let isPlayingMelody = false;
+let isPulseActive = false;
 
 let chocoboMusic = null;
 function playChocoboMusic() {
@@ -586,6 +587,7 @@ function playOrganNote(freq, time, duration) {
 // Stop the melody playback
 function stopMelody() {
     isPlayingMelody = false;
+    isPulseActive = false;
     currentMelodyOscillators.forEach(osc => {
         try { osc.stop(); } catch (e) { }
     });
@@ -612,6 +614,7 @@ function playMelody() {
     if (!audioCtx) return;
 
     isPlayingMelody = true;
+    isPulseActive = true;
     currentMelodyOscillators = [];
 
     const btnPlay = document.getElementById('btn-tape-play');
@@ -681,6 +684,7 @@ function playIndividualNote(noteIndex) {
     const note = notes[noteIndex];
     if (!note) return;
 
+    isPulseActive = true;
     // Play the note organ sound
     const now = audioCtx.currentTime;
     playOrganNote(note.freq, now, note.duration);
@@ -690,6 +694,7 @@ function playIndividualNote(noteIndex) {
 
     // Revert back to static waveform after note completes
     setTimeout(() => {
+        isPulseActive = false;
         if (!isPlayingMelody) {
             drawStaticWaveform();
         }
@@ -713,7 +718,7 @@ function drawStaticWaveform() {
 drawStaticWaveform();
 
 function drawPulseWaveform() {
-    if (!isPlayingMelody) return;
+    if (!isPulseActive) return;
 
     const width = wfCanvas.width;
     const height = wfCanvas.height;
@@ -753,7 +758,7 @@ function drawPulseWaveform() {
 
     // Render loop while note plays
     setTimeout(() => {
-        if (isPlayingMelody) {
+        if (isPulseActive) {
             drawPulseWaveform();
         }
     }, 100);
@@ -1176,8 +1181,14 @@ document.getElementById('runner-back-btn').addEventListener('click', () => {
 
 function exitGameRunner() {
     cancelAnimationFrame(gameLoopId);
-    document.removeEventListener('keydown', activeGameKeyHandler);
-    document.removeEventListener('keyup', activeGameKeyHandler);
+    if (activeGameKeyDownHandler) {
+        document.removeEventListener('keydown', activeGameKeyDownHandler);
+        activeGameKeyDownHandler = null;
+    }
+    if (activeGameKeyUpHandler) {
+        document.removeEventListener('keyup', activeGameKeyUpHandler);
+        activeGameKeyUpHandler = null;
+    }
     activeGame = null;
     document.getElementById('win-game-runner').classList.remove('active');
     stopChocoboMusic();
@@ -1186,7 +1197,8 @@ function exitGameRunner() {
     stopFishingMusic();
 }
 
-let activeGameKeyHandler = null; // store current input handler so we can detach
+let activeGameKeyDownHandler = null; // store keydown handler for clean exit
+let activeGameKeyUpHandler = null;   // store keyup handler for clean exit
 
 function setupGameRunnerUI(gameType) {
     const runnerTitle = document.getElementById('runner-title');
@@ -1918,7 +1930,8 @@ function initJunimoKart(container) {
         canvas.addEventListener('mouseleave', handleCanvasMouseLeave);
 
         // Store handlers for cleanup on window close
-        activeGameKeyHandler = handleKeyDown;
+        activeGameKeyDownHandler = handleKeyDown;
+        activeGameKeyUpHandler = handleKeyUp;
 
         function loop() {
             update();
@@ -2075,7 +2088,8 @@ function initJunimoKart(container) {
             }
             document.addEventListener('keydown', handleRestartKeyDown);
             canvas.addEventListener('click', restartOnClick);
-            activeGameKeyHandler = handleRestartKeyDown;
+            activeGameKeyDownHandler = handleRestartKeyDown;
+            activeGameKeyUpHandler = null;
         }
 
         function draw() {
@@ -2388,6 +2402,10 @@ function initFishingGame(container) {
     canvas.addEventListener('mousedown', handleMouseDown);
     canvas.addEventListener('mouseup',   handleMouseUp);
     canvas.style.cursor = 'pointer';
+
+    // Store handlers for cleanup on window close
+    activeGameKeyDownHandler = handleKeyDown;
+    activeGameKeyUpHandler = handleKeyUp;
 
     // ── State transitions ─────────────────────────────────────────────────────
     function transitionToHitCue() {
@@ -2956,6 +2974,8 @@ function initFishingGame(container) {
         document.removeEventListener('keyup',   handleKeyUp);
         canvas.removeEventListener('mousedown', handleMouseDown);
         canvas.removeEventListener('mouseup',   handleMouseUp);
+        activeGameKeyDownHandler = null;
+        activeGameKeyUpHandler = null;
 
         if (won) {
             playVictorySound();
@@ -3116,7 +3136,8 @@ function initChocoboRun(container) {
         }
 
         document.addEventListener('keydown', handleKeyDown);
-        activeGameKeyHandler = handleKeyDown; // Store for exitGameRunner cleanup
+        activeGameKeyDownHandler = handleKeyDown; // Store for exitGameRunner cleanup
+        activeGameKeyUpHandler = null;
         canvas.addEventListener('mousedown', handleCanvasMouseDown);
 
         function loop() {
@@ -3266,7 +3287,8 @@ function initChocoboRun(container) {
             }
             document.addEventListener('keydown', handleRestartKeyDown);
             canvas.addEventListener('click', restartOnClick);
-            activeGameKeyHandler = handleRestartKeyDown;
+            activeGameKeyDownHandler = handleRestartKeyDown;
+            activeGameKeyUpHandler = null;
         }
 
         function draw() {
