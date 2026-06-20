@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T.A.R.T.U.S. - Taskmaster Assistant Terminal & Utility System</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Courier+Prime&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap"
+        rel="stylesheet">
+</head>
+
+<body>
+    <!-- CRT overlay screen effect -->
+    <div class="crt-overlay"></div>
+
+    <!-- Main Container -->
+    <div id="app-container">
+
+        <!-- ================= LOCK SCREEN ================= -->
+        <div id="screen-lock" class="screen active">
+            <div class="lock-panel">
+                <div class="wax-seal-container">
+                    <!-- Custom Wax Seal SVG -->
+                    <svg class="wax-seal" viewBox="0 0 100 100" width="100" height="100">
+                        <circle cx="50" cy="50" r="45" fill="#800c14" stroke="#5c080d" stroke-width="2" />
+                        <path
+                            d="M 50 5 C 20 10, 5 30, 5 50 C 5 70, 20 90, 50 95 C 80 90, 95 70, 95 50 C 95 30, 80 10, 50 5 Z"
+                            fill="#9e101a" opacity="0.6" />
+                        <!-- Crown silhouette inside seal -->
+                        <path d="M 30 65 L 70 65 L 75 45 L 60 52 L 50 35 L 40 52 L 25 45 Z" fill="#d4af37" />
+                        <circle cx="50" cy="60" r="2" fill="#800c14" />
+                    </svg>
+                </div>
+                <h1 class="logo-title">
+                    <span class="acronym-char" data-char="T">T</span>.<span class="acronym-char"
+                        data-char="A">A</span>.<span class="acronym-char" data-char="R">R</span>.<span
+                        class="acronym-char" data-char="T">T</span>.<span class="acronym-char"
+                        data-char="U">U</span>.<span class="acronym-char" data-char="S">S</span>.
+                </h1>
+                <p class="subtitle">Taskmaster Assistant Remote Terminal <span class="fake-link">Unlock</span> <span
+                        class="fake-link">System</span></p>
+
+                <div class="input-group">
+                    <label for="login-password">SYSTEM LOCK. ENTER PASSWORD:</label>
+                    <div class="password-wrapper">
+                        <span class="prompt-arrow">&gt;</span>
+                        <input type="password" id="login-password" autocomplete="off" placeholder="••••••••" autofocus>
+                        <button id="btn-toggle-password" type="button" class="btn-toggle-password"
+                            title="Toggle visibility">👁</button>
+                    </div>
+                    <button id="btn-login" class="tm-btn">Begin</button>
+                    <p id="login-error" class="error-msg"></p>
+                </div>
+            </div>
+            <div class="lock-footer">
+                <p>Designed by Horne-In-A-Box Ltd. Calibrated by Greg Davies.</p>
+            </div>
+        </div>
+
+        <!-- ================= DASHBOARD SCREEN ================= -->
+        <div id="screen-dashboard" class="screen">
+
+            <!-- Header bar -->
+            <header class="dashboard-header">
+                <div class="header-title">
+                    <span class="pulse-indicator"></span>
+                    <h2>Taskmaster Assistant Console</h2>
+                </div>
+                <div class="header-status">
+                    <span id="system-time">12:00 PM</span>
+                    <span class="battery-icon">⚡ 100%</span>
+                    <button id="btn-settings-cog" class="cog-btn" title="Settings & Cheats">⚙️</button>
+                </div>
+            </header>
+
+            <!-- Main dashboard layout -->
+            <div class="dashboard-layout">
+
+                <!-- Left Sidebar -->
+                <aside class="dashboard-sidebar">
+                    <!-- Score / Unlock Widget (Vertical) -->
+                    <div class="widget widget-status">
+                        <h3>Points Tracker</h3>
+                        <div class="vertical-tracker-layout">
+                            <!-- Vertical Progress Bar -->
+                            <div class="vertical-progress-container">
+                                <div id="score-progress-bar" class="vertical-progress-bar" style="height: 0%"></div>
+                            </div>
+                            <!-- Tracker Text Info -->
+                            <div class="vertical-tracker-info">
+                                <div class="score-block">
+                                    <span class="score-label">CURRENT SCORE</span>
+                                    <div class="score-value"><span id="score-current">0</span></div>
+                                    <div class="score-target-divider">/</div>
+                                    <div class="score-target-val"><span id="score-target">1000</span></div>
+                                </div>
+                                <div id="unlock-pin-widget" class="pin-widget locked">
+                                    <div class="status-badge">STATUS: <span id="pin-lock-text">Locked</span></div>
+                                    <div class="pin-reveal-box">
+                                        <span class="pin-label">BYPASS CODE</span>
+                                        <span id="pin-value">????</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Desktop / App Grid -->
+                <main class="dashboard-main">
+                    <div class="quadrant-grid">
+
+                        <!-- Card 1: Tape Deck -->
+                        <div class="quadrant-card app-icon" data-app="tape">
+                            <div class="quadrant-card-icon">
+                                <svg viewBox="0 0 100 100" width="70" height="70">
+                                    <rect x="10" y="20" width="80" height="60" rx="8" fill="#d4af37" stroke="#222"
+                                        stroke-width="3" />
+                                    <rect x="22" y="32" width="56" height="26" rx="4" fill="#111" />
+                                    <circle cx="36" cy="45" r="10" fill="#555" stroke="#fff" stroke-width="2" />
+                                    <circle cx="64" cy="45" r="10" fill="#555" stroke="#fff" stroke-width="2" />
+                                    <circle cx="36" cy="45" r="3" fill="#fff" />
+                                    <circle cx="64" cy="45" r="3" fill="#fff" />
+                                    <rect x="28" y="70" width="44" height="6" rx="2" fill="#fff" />
+                                </svg>
+                            </div>
+                            <div class="quadrant-card-info">
+                                <h3>Tape Deck</h3>
+                                <p>System Audio Synthesizer & Melody Sequencer</p>
+                                <span class="quadrant-card-status status-ready">SYSTEM ACTIVE</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: Confidential Notes -->
+                        <div class="quadrant-card app-icon" data-app="logs">
+                            <div class="quadrant-card-icon">
+                                <svg viewBox="0 0 100 100" width="70" height="70">
+                                    <rect x="15" y="10" width="70" height="80" rx="6" fill="#f4efe2" stroke="#222"
+                                        stroke-width="3" />
+                                    <line x1="28" y1="26" x2="72" y2="26" stroke="#800c14" stroke-width="4" />
+                                    <line x1="28" y1="42" x2="72" y2="42" stroke="#444" stroke-width="2.5" />
+                                    <line x1="28" y1="54" x2="72" y2="54" stroke="#444" stroke-width="2.5" />
+                                    <line x1="28" y1="66" x2="60" y2="66" stroke="#444" stroke-width="2.5" />
+                                    <circle cx="70" cy="74" r="9" fill="#800c14" />
+                                </svg>
+                            </div>
+                            <div class="quadrant-card-info">
+                                <h3>Confidential Notes</h3>
+                                <p>Confidential logs, clues, and correspondence</p>
+                                <span class="quadrant-card-status status-notes">READ ACCESS</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 3: Arcade Center -->
+                        <div class="quadrant-card app-icon" data-app="arcade">
+                            <div class="quadrant-card-icon">
+                                <svg viewBox="0 0 100 100" width="70" height="70">
+                                    <rect x="15" y="15" width="70" height="75" rx="8" fill="#1f1f1f" stroke="#d4af37"
+                                        stroke-width="3" />
+                                    <rect x="25" y="24" width="50" height="32" fill="#000" stroke="#d4af37"
+                                        stroke-width="1.5" />
+                                    <polygon points="40,30 45,45 35,40" fill="#e5c180" />
+                                    <circle cx="50" cy="72" r="5" fill="#800c14" />
+                                    <line x1="50" y1="72" x2="47" y2="62" stroke="#aaa" stroke-width="3" />
+                                    <circle cx="47" cy="60" r="6" fill="#800c14" />
+                                    <circle cx="68" cy="70" r="4" fill="#d4af37" />
+                                    <circle cx="78" cy="70" r="4" fill="#d4af37" />
+                                </svg>
+                            </div>
+                            <div class="quadrant-card-info">
+                                <h3>Arcade Center</h3>
+                                <p>Mini-game terminal: 5 logic and physics challenges</p>
+                                <span class="quadrant-card-status status-points">1000 PTS REQUIRED</span>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Signal Calibrator -->
+                        <div class="quadrant-card app-icon" data-app="decoder">
+                            <div class="quadrant-card-icon">
+                                <svg viewBox="0 0 100 100" width="70" height="70">
+                                    <rect x="10" y="20" width="80" height="60" rx="5" fill="#111" stroke="#d4af37"
+                                        stroke-width="3" />
+                                    <circle cx="35" cy="50" r="18" fill="#051405" stroke="#17b978" stroke-width="1.5" />
+                                    <!-- Oscilloscope wave in SVG -->
+                                    <path d="M 20 50 Q 27.5 35 35 50 T 50 50" fill="none" stroke="#00ff00"
+                                        stroke-width="1.5" />
+                                    <circle cx="70" cy="40" r="6" fill="#222" stroke="#d4af37" stroke-width="1.5" />
+                                    <circle cx="70" cy="60" r="6" fill="#222" stroke="#d4af37" stroke-width="1.5" />
+                                    <line x1="70" y1="40" x2="70" y2="36" stroke="#d4af37" stroke-width="1.5" />
+                                    <line x1="70" y1="60" x2="70" y2="56" stroke="#d4af37" stroke-width="1.5" />
+                                </svg>
+                            </div>
+                            <div class="quadrant-card-info">
+                                <h3>Signal Calibrator</h3>
+                                <p>RF frequency & phase alignment utility</p>
+                                <span class="quadrant-card-status status-decoder"
+                                    id="card-decoder-status">UNALIGNED</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= APP WINDOWS (MODALS) ================= -->
+
+    <!-- Audio Tape Player Window -->
+    <div id="win-tape" class="app-window">
+        <div class="win-header">
+            <h3>TAPE DECK - RECORDING_07</h3>
+            <button class="win-close-btn">&times;</button>
+        </div>
+        <div class="win-content tape-player-content">
+            <div class="cassette-body">
+                <div class="cassette-label" id="tape-cassette-label" style="cursor: pointer;"
+                    title="Click to toggle individual note mode">
+                    <div class="label-default-text" id="tape-label-text">
+                        <p class="label-title">DIAGNOSTIC FREQUENCIES</p>
+                        <p class="label-subtitle">CRITICAL AUDIO SEQUENCER</p>
+                    </div>
+                    <div class="label-note-buttons" id="tape-note-buttons"
+                        style="display: none; justify-content: center; gap: 8px; margin-top: 4px;">
+                        <button class="note-play-btn" data-note="0">I</button>
+                        <button class="note-play-btn" data-note="1">II</button>
+                        <button class="note-play-btn" data-note="2">III</button>
+                        <button class="note-play-btn" data-note="3">IV</button>
+                        <button class="note-play-btn" data-note="4">V</button>
+                    </div>
+                </div>
+                <div class="cassette-spindles">
+                    <div class="spindle left">
+                        <svg viewBox="0 0 50 50" width="40" height="40">
+                            <circle cx="25" cy="25" r="22" fill="#555" stroke="#333" stroke-width="2" />
+                            <circle cx="25" cy="25" r="10" fill="#111" />
+                            <line x1="25" y1="3" x2="25" y2="47" stroke="#fff" stroke-width="2" />
+                            <line x1="3" y1="25" x2="47" y2="25" stroke="#fff" stroke-width="2" />
+                        </svg>
+                    </div>
+                    <div class="tape-view">
+                        <div id="tape-film" class="tape-film"></div>
+                    </div>
+                    <div class="spindle right">
+                        <svg viewBox="0 0 50 50" width="40" height="40">
+                            <circle cx="25" cy="25" r="22" fill="#555" stroke="#333" stroke-width="2" />
+                            <circle cx="25" cy="25" r="10" fill="#111" />
+                            <line x1="25" y1="3" x2="25" y2="47" stroke="#fff" stroke-width="2" />
+                            <line x1="3" y1="25" x2="47" y2="25" stroke="#fff" stroke-width="2" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Canvas Audio Waveform Visualizer -->
+            <canvas id="waveform-canvas" width="300" height="60"></canvas>
+
+            <div class="player-controls">
+                <button id="btn-tape-play" class="control-btn play">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                        <polygon points="5,3 19,12 5,21" />
+                    </svg>
+                    <span>PLAY MELODY</span>
+                </button>
+                <button id="btn-tape-stop" class="control-btn stop" disabled>
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                        <rect x="4" y="4" width="16" height="16" />
+                    </svg>
+                    <span>STOP</span>
+                </button>
+            </div>
+            <p class="tape-status-text">Status: Ready</p>
+        </div>
+    </div>
+
+    <!-- Confidential Logs Window -->
+    <div id="win-logs" class="app-window">
+        <div class="win-header">
+            <h3>MEMORANDUM_08.TXT</h3>
+            <button class="win-close-btn">&times;</button>
+        </div>
+        <div class="win-content logs-content">
+            <div class="typewriter-paper">
+                <div class="paper-header">
+                    <h4>FROM: Greggs Davies (Taskmaster)</h4>
+                    <h4>TO: Alex Horne (Assistant)</h4>
+                    <h4>DATE: October 14</h4>
+                    <h4>SUBJECT: Peace at Last</h4>
+                </div>
+                <hr>
+                <div class="paper-body">
+                    <p>Alex,</p>
+                    <p>I've locked you and the player in the study. Frankly, I couldn't stand another minute of you
+                        explaining the rules of some convoluted task involving coconuts or socks.</p>
+                    <p>Do not contact me.</p>
+                    <p>To keep you busy, I had outsourced an escape room task and frankly, it seems pretty good and
+                        the team irritated me less than you do. I might have to do this more often.</p>
+                    <p>Enjoy the locked room. There are cheats if you're struggling, good luck finding them though!</p>
+                    <p class="signature">Greg</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Arcade Center Selection Window -->
+    <div id="win-arcade" class="app-window">
+        <div class="win-header">
+            <h3>ARCADE CENTER - MINIGAME SELECT</h3>
+            <button class="win-close-btn">&times;</button>
+        </div>
+        <div class="win-content arcade-selector-content">
+            <div class="arcade-grid">
+
+                <!-- Game 1: Parlor Game -->
+                <div class="arcade-card" data-game="parlor">
+                    <div class="card-thumb parlor-thumb">
+                        <span>A B C</span>
+                    </div>
+                    <div class="card-info">
+                        <h4>Parlor Game</h4>
+                        <p class="genre">Blue Prince - Logic Puzzle</p>
+                        <p class="desc">Find the prize based on the statements. One tells the truth, others might lie.
+                        </p>
+                        <button class="tm-btn-sm btn-play-game">PLAY</button>
+                    </div>
+                </div>
+
+                <!-- Game 2: Mora Jai Box -->
+                <div class="arcade-card" data-game="morajai">
+                    <div class="card-thumb morajai-thumb">
+                        <div class="mini-grid">
+                            <span></span><span></span><span></span>
+                            <span></span><span></span><span></span>
+                            <span></span><span></span><span></span>
+                        </div>
+                    </div>
+                    <div class="card-info">
+                        <h4>Mora Jai Box</h4>
+                        <p class="genre">Blue Prince - Grid Puzzle</p>
+                        <p class="desc">Toggle grid tiles to match corner targets. Orthogonal neighbors invert colors!
+                        </p>
+                        <button class="tm-btn-sm btn-play-game">PLAY</button>
+                    </div>
+                </div>
+
+                <!-- Game 3: Junimo Kart -->
+                <div class="arcade-card" data-game="junimo">
+                    <div class="card-thumb junimo-thumb">
+                        <div class="mini-cart">🛒</div>
+                    </div>
+                    <div class="card-info">
+                        <h4>Junimo Kart</h4>
+                        <p class="genre">Stardew Valley - Platformer</p>
+                        <p class="desc">Keep the minecart rolling! Click or hold spacebar to leap over dangerous gaps.
+                        </p>
+                        <button class="tm-btn-sm btn-play-game">PLAY</button>
+                    </div>
+                </div>
+
+                <!-- Game 4: Fishing -->
+                <div class="arcade-card" data-game="fishing">
+                    <div class="card-thumb fishing-thumb">
+                        <div class="mini-fish">🐟</div>
+                    </div>
+                    <div class="card-info">
+                        <h4>Fishing Simulator</h4>
+                        <p class="genre">Stardew Valley - Physics Bar</p>
+                        <p class="desc">Hold spacebar to lift the green bobber. Keep the fish inside it to catch!</p>
+                        <button class="tm-btn-sm btn-play-game">PLAY</button>
+                    </div>
+                </div>
+
+                <!-- Game 5: Chocobo Run -->
+                <div class="arcade-card" data-game="chocobo">
+                    <div class="card-thumb chocobo-thumb">
+                        <div class="mini-chocobo">🐤🌵</div>
+                    </div>
+                    <div class="card-info">
+                        <h4>Chocobo Run</h4>
+                        <p class="genre">Final Fantasy - Endless Runner</p>
+                        <p class="desc">Guide the running Chocobo over spawning Cactuars. Speed increases!</p>
+                        <button class="tm-btn-sm btn-play-game">PLAY</button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Minigame Execution Window -->
+    <div id="win-game-runner" class="app-window game-window">
+        <div class="win-header">
+            <h3 id="runner-title">MINIGAME RUNNER</h3>
+            <button id="runner-back-btn" class="win-back-btn">&larr; BACK TO ARCADE</button>
+        </div>
+        <div id="runner-content" class="win-content">
+            <!-- Dynamic game contents will be injected here by app.js -->
+        </div>
+    </div>
+
+    <!-- Success Screen Overlay (Phone PIN Reveal) -->
+    <div id="screen-success" class="success-overlay">
+        <div class="success-card">
+            <div class="wax-seal-success">
+                <!-- Golden Wax Seal -->
+                <svg viewBox="0 0 100 100" width="120" height="120">
+                    <circle cx="50" cy="50" r="45" fill="#d4af37" stroke="#aa8010" stroke-width="3" />
+                    <path
+                        d="M 50 5 C 20 10, 5 30, 5 50 C 5 70, 20 90, 50 95 C 80 90, 95 70, 95 50 C 95 30, 80 10, 50 5 Z"
+                        fill="#e8c85c" opacity="0.6" />
+                    <path d="M 30 65 L 70 65 L 75 45 L 60 52 L 50 35 L 40 52 L 25 45 Z" fill="#fff" />
+                    <circle cx="50" cy="60" r="2" fill="#aa8010" />
+                </svg>
+            </div>
+            <h2>SYSTEM CALIBRATED</h2>
+            <p class="success-subtitle">The Taskmaster's Demands are Met</p>
+            <div class="success-divider"></div>
+            <p class="pin-instructions">The system bypass code is:</p>
+            <div class="pin-display">2015</div>
+            <p class="success-hint">Maybe the tuner app can help with the recording.</p>
+            <button id="btn-close-success" class="tm-btn">CLOSE SYSTEM</button>
+        </div>
+    </div>
+
+    <!-- Signal Calibrator Window -->
+    <div id="win-decoder" class="app-window decoder-window">
+        <div class="win-header">
+            <h3>SIGNAL CALIBRATOR</h3>
+            <button class="win-close-btn">&times;</button>
+        </div>
+        <div class="win-content decoder-content">
+            <div class="calibrator-layout">
+                <div class="oscilloscope-container">
+                    <canvas id="calibrator-canvas" width="360" height="180"></canvas>
+                    <div class="grid-overlay"></div>
+                </div>
+                <div class="calibrator-controls">
+                    <div class="calibrator-info">
+                        <div class="info-row">
+                            <span class="info-label">SOURCE BEACON:</span>
+                            <span class="info-value text-gold" style="color: #ffcc00;">A</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">TUNED RECEIVER:</span>
+                            <span id="calibrator-channel" class="info-value">A</span>
+                        </div>
+                        <div class="info-row" style="grid-column: span 2; justify-content: center; margin-top: 5px;">
+                            <span class="info-label" style="margin-right: 10px;">LOCK STATUS:</span>
+                            <span id="calibrator-status" class="info-value status-searching">UNALIGNED</span>
+                        </div>
+                    </div>
+                    <div class="slider-container">
+                        <input type="range" id="calibrator-slider" min="0" max="25" value="0" class="tm-slider">
+                        <div class="slider-labels">
+                            <span>A</span>
+                            <span>E</span>
+                            <span>J</span>
+                            <span>O</span>
+                            <span>T</span>
+                            <span>Z</span>
+                        </div>
+                    </div>
+                    <div class="button-controls">
+                        <button id="btn-calibrator-prev" class="tm-btn-sm">&larr; FINE TUNE</button>
+                        <button id="btn-calibrator-next" class="tm-btn-sm">FINE TUNE &rarr;</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings & Cheats Window -->
+    <div id="win-settings" class="app-window settings-window">
+        <div class="win-header">
+            <h3>Settings & Cheats</h3>
+            <button class="win-close-btn">&times;</button>
+        </div>
+        <div class="win-content settings-content">
+            <div class="settings-form">
+                <label for="settings-terminal-input">ENTER CHEAT CODE:</label>
+                <div class="terminal-input-wrapper">
+                    <span class="term-prompt">&gt;</span>
+                    <input type="text" id="settings-terminal-input" placeholder="ENTER CODE..." autocomplete="off">
+                    <button id="btn-settings-submit-code" class="tm-btn-sm">APPLY</button>
+                </div>
+                <p id="settings-terminal-msg" class="terminal-msg"></p>
+            </div>
+            <div class="active-cheats-container">
+                <span class="cheats-title">ACTIVE MODIFIERS:</span>
+                <div class="settings-cheats-list cheats-list">
+                    <span class="no-cheats">None</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
