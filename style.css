@@ -2239,3 +2239,167 @@ body {
     background-image: url('junimo_bg.png') !important;
     opacity: 0.25;
 }
+
+/* ================= MOBILE RESPONSIVE OVERRIDES ================= */
+
+/* 1. Touch behavior resets (disable double-tap zoom delay) */
+body, button, canvas, .quadrant-card, .arcade-card, .grid-tile, .corner-pentagon, .acronym-char, .fake-link {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* 2. Responsive Canvas scaling (applied on screens under 900px wide) */
+@media (max-width: 900px) {
+    .game-canvas, #fishing-canvas, .fishing-sv-canvas {
+        display: block;
+        max-width: 100%;
+        max-height: 55vh;
+        width: auto !important;
+        height: auto !important;
+        margin: 0 auto;
+    }
+}
+
+/* 3. Screen Orientation Prompt (Landscape Mode) */
+#rotate-prompt {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #0d0d0d;
+    color: var(--tm-gold);
+    z-index: 99999;
+    justify-content: center;
+    align-items: center;
+    font-family: var(--font-mono);
+    text-align: center;
+    padding: 20px;
+    box-sizing: border-box;
+}
+
+.prompt-content {
+    font-size: 1.2rem;
+    line-height: 1.6;
+    letter-spacing: 1px;
+    animation: rotatePulse 2s infinite ease-in-out;
+}
+
+@keyframes rotatePulse {
+    0%, 100% { opacity: 0.6; }
+    50% { opacity: 1; }
+}
+
+/* Show only on small portrait screens when the game runner window is open/active */
+@media (max-width: 900px) and (orientation: portrait) {
+    #win-game-runner.active ~ #rotate-prompt {
+        display: flex;
+    }
+}
+
+/* 4. Mobile layout overrides (max-width: 768px) */
+@media (max-width: 768px) {
+    /* Main dashboard container layout stack */
+    .dashboard-layout {
+        flex-direction: column !important;
+        height: auto !important;
+        overflow-y: auto !important;
+    }
+
+    /* Sidebar points tracker stack */
+    .dashboard-sidebar {
+        width: 100% !important;
+        height: auto !important;
+        flex-direction: row !important;
+        flex-wrap: wrap;
+        justify-content: space-around;
+        align-items: center;
+        padding: 12px !important;
+        border-right: none !important;
+        border-bottom: 2px solid var(--border-color) !important;
+    }
+
+    .points-progress-section {
+        flex-direction: row !important;
+        gap: 15px !important;
+        width: 100%;
+        justify-content: center;
+        align-items: center;
+    }
+
+    /* Hide vertical thermometer to save space */
+    .vertical-progress-container {
+        display: none !important;
+    }
+
+    /* Main Area grid collapses to single column */
+    .dashboard-main {
+        height: auto !important;
+        padding: 0 !important;
+    }
+
+    .quadrant-grid {
+        grid-template-columns: 1fr !important;
+        grid-template-rows: auto !important;
+        gap: 15px !important;
+        height: auto !important;
+        padding: 15px !important;
+    }
+
+    .quadrant-card {
+        height: auto !important;
+        min-height: 120px !important;
+        flex-direction: column !important;
+        padding: 15px !important;
+        text-align: center;
+        align-items: center;
+    }
+
+    .quadrant-card .card-info {
+        align-items: center !important;
+        text-align: center !important;
+        margin-top: 10px;
+    }
+
+    /* Modal windows */
+    .app-window {
+        width: 96vw !important;
+        height: 92vh !important;
+        top: 4vh !important;
+        left: 2vw !important;
+        transform: none !important;
+    }
+
+    .win-content {
+        padding: 12px !important;
+    }
+
+    /* Lock screen centering */
+    .crt-screen-login {
+        padding: 20px !important;
+    }
+
+    .login-logo {
+        font-size: 2.5rem !important;
+    }
+
+    /* Arcade cards list style on mobile */
+    .arcade-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    .arcade-card {
+        height: auto !important;
+    }
+
+    /* Parlor game drawers layout */
+    .parlor-drawers-row {
+        gap: 15px !important;
+    }
+
+    .drawer-card {
+        width: 75px !important;
+        height: 95px !important;
+    }
+}

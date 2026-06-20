@@ -1929,6 +1929,24 @@ function initJunimoKart(container) {
         canvas.addEventListener('mouseup', handleCanvasMouseUp);
         canvas.addEventListener('mouseleave', handleCanvasMouseLeave);
 
+        // Mobile touch support for zero delay
+        function handleTouchStart(e) {
+            e.preventDefault();
+            mouseHeld = true;
+            if (cart.isOnGround) {
+                cart.vy = cart.jumpForce;
+                cart.isOnGround = false;
+                playClickSound();
+            }
+        }
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            mouseHeld = false;
+        }
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+        canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+        canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
+
         // Store handlers for cleanup on window close
         activeGameKeyDownHandler = handleKeyDown;
         activeGameKeyUpHandler = handleKeyUp;
@@ -2070,24 +2088,27 @@ function initJunimoKart(container) {
 
             ctx.restore();
 
-            // Set up restart listeners
+            // Set up restart listeners (spacebar keydown / canvas left-mousedown / touchstart)
             function handleRestartKeyDown(e) {
                 if (e.key === ' ' || e.key === 'Spacebar') {
                     e.preventDefault();
                     cleanupAndRestart();
                 }
             }
-            function restartOnClick(e) {
+            function restartOnMouseDown(e) {
+                if (e.type === 'mousedown' && e.button !== 0) return;
                 e.preventDefault();
                 cleanupAndRestart();
             }
             function cleanupAndRestart() {
-                canvas.removeEventListener('click', restartOnClick);
+                canvas.removeEventListener('mousedown', restartOnMouseDown);
+                canvas.removeEventListener('touchstart', restartOnMouseDown);
                 document.removeEventListener('keydown', handleRestartKeyDown);
                 runJunimoGame();
             }
             document.addEventListener('keydown', handleRestartKeyDown);
-            canvas.addEventListener('click', restartOnClick);
+            canvas.addEventListener('mousedown', restartOnMouseDown);
+            canvas.addEventListener('touchstart', restartOnMouseDown, { passive: false });
             activeGameKeyDownHandler = handleRestartKeyDown;
             activeGameKeyUpHandler = null;
         }
@@ -2402,6 +2423,19 @@ function initFishingGame(container) {
     canvas.addEventListener('mousedown', handleMouseDown);
     canvas.addEventListener('mouseup',   handleMouseUp);
     canvas.style.cursor = 'pointer';
+
+    // Touch support for mobile (zero delay)
+    function handleTouchStart(e) {
+        e.preventDefault();
+        onInput(null);
+    }
+    function handleTouchEnd(e) {
+        e.preventDefault();
+        onRelease();
+    }
+    canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+    canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', handleTouchEnd, { passive: false });
 
     // Store handlers for cleanup on window close
     activeGameKeyDownHandler = handleKeyDown;
@@ -2974,6 +3008,9 @@ function initFishingGame(container) {
         document.removeEventListener('keyup',   handleKeyUp);
         canvas.removeEventListener('mousedown', handleMouseDown);
         canvas.removeEventListener('mouseup',   handleMouseUp);
+        canvas.removeEventListener('touchstart', handleTouchStart);
+        canvas.removeEventListener('touchend', handleTouchEnd);
+        canvas.removeEventListener('touchcancel', handleTouchEnd);
         activeGameKeyDownHandler = null;
         activeGameKeyUpHandler = null;
 
@@ -3140,6 +3177,13 @@ function initChocoboRun(container) {
         activeGameKeyUpHandler = null;
         canvas.addEventListener('mousedown', handleCanvasMouseDown);
 
+        // Mobile touch support for zero delay
+        function handleTouchStart(e) {
+            e.preventDefault();
+            jump();
+        }
+        canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+
         function loop() {
             update();
             if (!gameEnded) {
@@ -3269,24 +3313,27 @@ function initChocoboRun(container) {
 
             ctx.restore();
 
-            // Set up restart listeners
+            // Set up restart listeners (spacebar keydown / canvas left-mousedown / touchstart)
             function handleRestartKeyDown(e) {
                 if (e.key === ' ' || e.key === 'Spacebar') {
                     e.preventDefault();
                     cleanupAndRestart();
                 }
             }
-            function restartOnClick(e) {
+            function restartOnMouseDown(e) {
+                if (e.type === 'mousedown' && e.button !== 0) return;
                 e.preventDefault();
                 cleanupAndRestart();
             }
             function cleanupAndRestart() {
-                canvas.removeEventListener('click', restartOnClick);
+                canvas.removeEventListener('mousedown', restartOnMouseDown);
+                canvas.removeEventListener('touchstart', restartOnMouseDown);
                 document.removeEventListener('keydown', handleRestartKeyDown);
                 runChocoboGame();
             }
             document.addEventListener('keydown', handleRestartKeyDown);
-            canvas.addEventListener('click', restartOnClick);
+            canvas.addEventListener('mousedown', restartOnMouseDown);
+            canvas.addEventListener('touchstart', restartOnMouseDown, { passive: false });
             activeGameKeyDownHandler = handleRestartKeyDown;
             activeGameKeyUpHandler = null;
         }
